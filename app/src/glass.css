@@ -1,0 +1,118 @@
+/* Estilo «cristal»: foto de fondo, tarjetas translúcidas y barra inferior flotante.
+   Solo se activa en tema oscuro y con una foto elegida (<html data-bg="…">). */
+.bg-photo, .bg-wash { display: none; }
+
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) {
+  --glass: rgba(20, 23, 26, 0.42);
+  --glass-strong: rgba(20, 23, 26, 0.7);
+  --glass-line: rgba(255, 255, 255, 0.16);
+  --bg: transparent;
+  --surface: rgba(20, 23, 26, 0.42);
+  --surface-2: rgba(255, 255, 255, 0.08);
+  --surface-3: rgba(255, 255, 255, 0.14);
+  --line: rgba(255, 255, 255, 0.16);
+  --line-strong: rgba(255, 255, 255, 0.3);
+  --ink-3: #b5bbc4;
+  --radius-card: 24px;
+  --shadow: none;
+}
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) body {
+  background: #0b1118;
+  font-family: "Geist Variable", "IBM Plex Sans", system-ui, sans-serif;
+}
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .num,
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .stat-value,
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .stat-value .unit,
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .stat-value.missing { font-family: "Geist Variable", "IBM Plex Sans", sans-serif; }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .mono { font-family: "Geist Mono Variable", "IBM Plex Mono", ui-monospace, monospace; }
+
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .bg-photo {
+  display: block; position: fixed; inset: -28px; z-index: -2; background: #0b1118 center / cover no-repeat;
+  animation: bg-zoom 50s ease-in-out infinite alternate;
+}
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .bg-wash {
+  display: block; position: fixed; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, rgba(8, 13, 20, 0.5), rgba(8, 13, 20, 0.34) 35%, rgba(8, 13, 20, 0.52));
+}
+@keyframes bg-zoom { from { transform: scale(1); } to { transform: scale(1.09); } }
+
+/* tarjetas */
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .card,
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .stat {
+  background: var(--glass); border-color: var(--glass-line);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  transition: border-color 0.25s, transform 0.25s;
+}
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .card:hover { border-color: rgba(255, 255, 255, 0.3); }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .card .card { background: rgba(255, 255, 255, 0.06); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* barra lateral (escritorio) */
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .sidebar {
+  background: var(--glass-strong); border-right-color: var(--glass-line);
+  -webkit-backdrop-filter: blur(26px) saturate(1.2); backdrop-filter: blur(26px) saturate(1.2);
+}
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .brand-mark { background: rgba(255, 255, 255, 0.1); }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .nav a { border-radius: 14px; }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .nav a.active { background: #fff; color: #161616; }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .nav a.active .ico { color: #161616; }
+
+/* controles: el estado activo es blanco, como en la plantilla */
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .btn { background: rgba(255, 255, 255, 0.1); border-color: var(--glass-line); border-radius: 999px; }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .btn:hover { background: rgba(255, 255, 255, 0.18); }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .btn.primary { background: #fff; color: #161616; border-color: #fff; }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .btn.ghost { background: transparent; border-color: transparent; }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .segmented { border-radius: 999px; background: transparent; border-color: rgba(255, 255, 255, 0.24); }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .segmented button { border-radius: 999px; }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .segmented button[aria-pressed="true"] { background: #fff; color: #161616; }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .segmented.tabs { border-radius: 0; border-color: transparent; border-bottom: 1px solid var(--glass-line); }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .segmented.tabs button[aria-pressed="true"] { background: transparent; color: #fff; border-bottom-color: #fff; }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) button.chip[aria-pressed="true"] { background: #fff; color: #161616; border-color: #fff; }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .chip { border-radius: 999px; }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .input,
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) select.input,
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) textarea.input { background: rgba(255, 255, 255, 0.1); border-color: var(--glass-line); }
+
+/* ventanas */
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .modal-backdrop { background: rgba(8, 13, 20, 0.6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .modal,
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .modal-head { background: rgba(20, 23, 26, 0.88); -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); border-radius: 24px; }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .modal-head { border-radius: 24px 24px 0 0; }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .banner.demo { background: rgba(201, 162, 39, 0.22); }
+
+/* titular de la pantalla Hoy */
+.hero-head { margin: 4px 0 18px; }
+.hero-head .date { font-size: 13px; color: var(--ink-3); }
+.hero-head h1 { font-size: clamp(27px, 3.3vw, 44px); font-weight: 500; letter-spacing: -0.035em; line-height: 1.08; margin: 8px 0 10px; }
+.hero-head h1 em { font-style: normal; color: var(--info); }
+.hero-head .facts { font-size: 15px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 0; align-items: center; }
+.hero-head .facts i { font-style: normal; opacity: 0.5; margin: 0 9px; }
+.hero-head .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .hero-head h1,
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .page-head h1 { text-shadow: 0 1px 18px rgba(8, 13, 20, 0.4); }
+:root[data-theme="dark"][data-bg]:not([data-bg="none"]) .page-head h1 { font-weight: 500; letter-spacing: -0.03em; }
+
+/* selector de foto en Ajustes */
+.bg-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.bg-picks button {
+  position: relative; aspect-ratio: 16 / 10; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface-2) center / cover no-repeat;
+  cursor: pointer; overflow: hidden; padding: 0; color: #fff; font-size: 12.5px; font-weight: 500;
+}
+.bg-picks button::before { content: ""; position: absolute; inset: 0; background: rgba(8, 13, 20, 0.28); }
+.bg-picks button span { position: absolute; left: 10px; bottom: 8px; z-index: 1; }
+.bg-picks button[aria-pressed="true"] { border-color: #fff; outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* barra inferior flotante (móvil) */
+@media (max-width: 960px) {
+  :root[data-theme="dark"][data-bg]:not([data-bg="none"]) .bottomnav {
+    left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); margin: 0 auto; width: min(420px, calc(100vw - 20px));
+    height: 62px; padding: 0 8px; align-items: center; gap: 2px; border: 1px solid var(--glass-line); border-radius: 31px;
+    background: rgba(20, 23, 26, 0.66); -webkit-backdrop-filter: blur(26px) saturate(1.25); backdrop-filter: blur(26px) saturate(1.25);
+    box-shadow: 0 12px 32px rgba(8, 13, 20, 0.4);
+  }
+  :root[data-theme="dark"][data-bg]:not([data-bg="none"]) .bottomnav a,
+  :root[data-theme="dark"][data-bg]:not([data-bg="none"]) .bottomnav button { height: 44px; border-radius: 22px; color: #fff; opacity: 0.78; gap: 1px; padding: 4px 2px; font-size: 10px; justify-content: center; }
+  :root[data-theme="dark"][data-bg]:not([data-bg="none"]) .bottomnav .active { background: #fff; color: #161616; opacity: 1; }
+  :root[data-theme="dark"][data-bg]:not([data-bg="none"]) .bottomnav .ico { width: 19px; height: 19px; }
+  :root[data-theme="dark"][data-bg]:not([data-bg="none"]) .content { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  :root[data-theme="dark"][data-bg]:not([data-bg="none"]) .more-sheet .panel { background: rgba(20, 23, 26, 0.86); -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); border-radius: 28px 28px 0 0; }
+}

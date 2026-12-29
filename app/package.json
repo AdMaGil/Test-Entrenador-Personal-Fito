@@ -11,6 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "5.1.0",
+    "@fontsource-variable/geist-mono": "5.1.0",
     "@fontsource/ibm-plex-mono": "5.1.0",
     "@fontsource/ibm-plex-sans": "5.1.0",
     "@garmin/fitsdk": "21.171.0",

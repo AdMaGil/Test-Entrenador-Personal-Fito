@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/icons";
 import { PageHead, SyncStatus } from "../components/Layout";
+import { BG_PHOTOS, setBg, useBg } from "../components/Backdrop";
 import { Card, Field, Segmented } from "../components/ui";
 import { useApp } from "../data/AppData";
 import { coachAiEnabled } from "../data/supabaseClient";
@@ -14,6 +15,7 @@ const TIMEZONES = ["Europe/Madrid", "Atlantic/Canary", "Europe/Lisbon", "Europe/
 
 export default function Settings() {
   const { data, run, mode, session, signOut, tz } = useApp();
+  const bg = useBg();
   // Material que has indicado tener en casa: se preselecciona, pero no se guarda hasta que confirmes
   const STATED_EQUIPMENT = ["Rack", "Barra olímpica", "Polea con agarres individuales"];
   const withDefaults = (pr: Profile | null): Partial<Profile> =>
@@ -67,6 +69,15 @@ export default function Settings() {
               <Field label="Tema">
                 <Segmented label="Tema" value={p.theme ?? "dark"} onChange={(v) => set("theme", v)}
                   options={[{ value: "dark", label: "Oscuro" }, { value: "light", label: "Claro" }, { value: "system", label: "Sistema" }]} />
+              </Field>
+              <Field label="Fondo (tema oscuro)" hint="Solo se guarda en este dispositivo. Fotos de Unsplash: Daniel Lerman, Ilia Bronskiy, Jordan Self, Elvis Gomez.">
+                <div className="bg-picks" role="group" aria-label="Foto de fondo">
+                  {BG_PHOTOS.map((ph) => (
+                    <button key={ph.id} type="button" aria-pressed={bg === ph.id} onClick={() => setBg(ph.id)}
+                      style={{ backgroundImage: `url(${import.meta.env.BASE_URL}bg/${ph.id}.jpg)` }}><span>{ph.name}</span></button>
+                  ))}
+                  <button type="button" aria-pressed={bg === "none"} onClick={() => setBg("none")}><span>Sin foto</span></button>
+                </div>
               </Field>
               <Field label="Unidades">
                 <div className="row">
