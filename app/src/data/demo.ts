@@ -189,7 +189,7 @@ function demoToday(today: string, streams: Map<string, Streams>): Activity {
     rider_avg_power_w: null, rider_power_source: null, training_load: 62, intensity: null, trimp: null, calories: 512,
     hr_zone_times_s: zonesFor("hiit", durS, true, r), hr_zone_bounds: [118, 132, 145, 156, 166, 175, 190],
     device_name: "Demostración", has_gps: false, has_heartrate: true, stream_types: ["time", "heartrate"],
-    api_restricted: false, last_synced_at: null,
+    api_restricted: false, exercise_categories: [28, 22, 23, 17, 5], last_synced_at: null,
   };
 }
 

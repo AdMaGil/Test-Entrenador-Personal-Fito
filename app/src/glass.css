@@ -116,3 +116,7 @@
   :root[data-theme="dark"][data-bg]:not([data-bg="none"]) .content { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
   :root[data-theme="dark"][data-bg]:not([data-bg="none"]) .more-sheet .panel { background: rgba(20, 23, 26, 0.86); -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); border-radius: 28px 28px 0 0; }
 }
+
+/* mapa muscular */
+.muscle-figs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 420px; margin: 0 auto; width: 100%; }
+.muscle-fig { width: 100%; height: auto; }

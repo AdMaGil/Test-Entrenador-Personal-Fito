@@ -256,6 +256,39 @@ def http(method: str, url: str, *, retries: int = 4, sleep: Callable[[float], No
     raise last_exc or RuntimeError("Fallo de red sin respuesta")
 
 
+FIT_SOURCE_TYPES = ("HighIntensityIntervalTraining", "WeightTraining", "Workout", "Crossfit")
+MAX_FIT_PER_RUN = 30
+NO_CATEGORY = 65534  # valor «desconocido» del perfil FIT
+
+
+def categories_from_set_values(values: list[Any]) -> list[int]:
+    """Aplana los valores de `category` de los mensajes `set` del FIT (cada uno puede ser un número o una lista)
+    y devuelve las categorías distintas, ordenadas, sin el valor «desconocido»."""
+    found: set[int] = set()
+    for v in values:
+        for item in (v if isinstance(v, (list, tuple)) else [v]):
+            if isinstance(item, int) and not isinstance(item, bool) and 0 <= item < NO_CATEGORY:
+                found.add(item)
+    return sorted(found)
+
+
+def fit_exercise_categories(raw: bytes) -> list[int]:
+    """Categorías de ejercicio de un archivo FIT (puede venir comprimido). Lanza excepción si no se puede leer."""
+    import gzip
+    import io
+    import zipfile
+
+    from fitparse import FitFile
+
+    if raw[:2] == b"\x1f\x8b":
+        raw = gzip.decompress(raw)
+    if raw[:2] == b"PK":
+        z = zipfile.ZipFile(io.BytesIO(raw))
+        raw = z.read(z.namelist()[0])
+    fit = FitFile(io.BytesIO(raw))
+    return categories_from_set_values([m.get_value("category") for m in fit.get_messages("set")])
+
+
 @dataclass
 class Intervals:
     athlete_id: str
@@ -314,6 +347,7 @@ class RunStats:
     activities_seen: int = 0
     activities_upserted: int = 0
     streams_fetched: int = 0
+    fit_checked: int = 0
     wellness_upserted: int = 0
     measurements_upserted: int = 0
     warnings: list[str] = field(default_factory=list)
@@ -378,6 +412,34 @@ def sync_connection(ivl: Intervals, sb: Supabase, conn: dict, forced_days: int |
         if stream_failures:
             stats.warnings.append(f"{stream_failures} actividades sin series temporales disponibles. {RESTRICTION_HINT}")
 
+        # --- Categorías de ejercicio (FIT) de sesiones de fuerza/HIIT -----
+        try:
+            probe = sb.get("activities", {"select": "id", "limit": "1", "exercise_categories": "is.null"})
+            if probe.status_code == 200:
+                todo = sb.get("activities", {
+                    "select": "id,external_id", "user_id": f"eq.{user_id}",
+                    "source_type": f"in.({','.join(FIT_SOURCE_TYPES)})", "exercise_categories": "is.null",
+                    "order": "local_date.desc", "limit": str(MAX_FIT_PER_RUN),
+                })
+                todo.raise_for_status()
+                for row in todo.json():
+                    fr = ivl.get(f"/activity/{row['external_id']}/file")
+                    if fr.status_code in (404, 410):
+                        cats: list[int] = []  # sin archivo original: no se reintenta
+                    elif not fr.ok or not fr.content:
+                        continue  # fallo transitorio: se reintenta en la próxima sincronización
+                    else:
+                        try:
+                            cats = fit_exercise_categories(fr.content)
+                        except Exception:  # noqa: BLE001
+                            cats = []  # archivo ilegible: no se reintenta
+                    sb.patch("activities", {"id": row["id"]}, {"exercise_categories": cats})
+                    stats.fit_checked += 1
+            else:
+                stats.warnings.append("Falta la migración de categorías de ejercicio: se omite el mapa muscular.")
+        except Exception as exc:  # noqa: BLE001
+            stats.warnings.append(f"Categorías de ejercicio omitidas: {type(exc).__name__}")
+
         # --- Bienestar y mediciones reales -----------------------------
         w = ivl.get(f"/athlete/{ivl.athlete_id}/wellness", oldest=oldest.isoformat(), newest=newest.isoformat())
         if w.ok:
@@ -411,7 +473,7 @@ def sync_connection(ivl: Intervals, sb: Supabase, conn: dict, forced_days: int |
     sb.patch("data_connections", {"id": conn["id"]}, conn_update)
 
     # Solo recuentos en el log: el repositorio es público
-    print(f"[adolfo-training] modo={mode} estado={status} actividades={stats.activities_upserted} "
+    print(f"[adolfo-training] modo={mode} estado={status} actividades={stats.activities_upserted} fit={stats.fit_checked} "
           f"streams={stats.streams_fetched} bienestar={stats.wellness_upserted} "
           f"pesajes={stats.measurements_upserted} avisos={len(stats.warnings)}")
     if status == "error":

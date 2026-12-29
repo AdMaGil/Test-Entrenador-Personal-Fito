@@ -13,7 +13,9 @@ import { fmtDateTime, fmtDay, fmtDayLong, fmtTime } from "../lib/dates";
 import {
   fmtClock, fmtDistance, fmtDuration, fmtElevation, fmtHr, fmtNum, fmtPace, fmtSpeed, isNum,
 } from "../lib/format";
+import { MuscleMap } from "../components/MuscleMap";
 import { normalizeSetForSave } from "../lib/loads";
+import { musclesFromCategories } from "../lib/muscles";
 import { canonicalName, describeSet, exerciseCatalog, exerciseKey, lastTime } from "../lib/exercises";
 import { durationOf, intensityBucket, similarSessions } from "../lib/metrics";
 import {
@@ -602,6 +604,7 @@ function WatchData({ a, streams, splits, color, bike, units, tz, mode, garmin, s
   units: ReturnType<typeof useApp>["units"]; tz: string; mode: ReturnType<typeof useApp>["mode"]; garmin: boolean;
   setCategory: (c: Sport | null) => void; onDelete: () => void;
 }) {
+  const muscles = useMemo(() => musclesFromCategories(a.exercise_categories), [a.exercise_categories]);
   return (
     <div className="split">
       <div className="stack">
@@ -642,6 +645,12 @@ function WatchData({ a, streams, splits, color, bike, units, tz, mode, garmin, s
               : <p className="small muted">Sin serie temporal de frecuencia cardiaca.</p>}
         </Card>
         <Card title="Tiempo en zonas" icon="clock" tone="info"><ZoneBars times={a.hr_zone_times_s} bounds={a.hr_zone_bounds} /></Card>
+        {muscles.size > 0 && (
+          <Card title="Músculos implicados" icon="dumbbell" tone="warn">
+            <MuscleMap muscles={muscles} />
+            <p className="small muted" style={{ marginTop: 10 }}>Estimación a partir de las categorías de ejercicio que registra el reloj. Indica qué músculos entran en juego, no cuánto trabajó cada uno.</p>
+          </Card>
+        )}
         {(bike || a.category === "run") && (
           <Card title="Recorrido y elevación" icon="route" tone="info">
             {streams?.latlng && streams.latlng.length > 1 ? (
