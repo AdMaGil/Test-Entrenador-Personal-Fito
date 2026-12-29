@@ -71,6 +71,10 @@ export class SupabaseRepo implements Repo {
       this.sb.from("coach_messages").select("*").order("created_at").limit(200),
       this.loadStrength(since),
     ]);
+    // Categorías de ejercicio del reloj: columna opcional (si falta la migración, simplemente no hay mapa muscular)
+    const cats = await this.sb.from("activities").select("id,exercise_categories").gte("local_date", since).not("exercise_categories", "is", null).limit(3000);
+    const catsById = new Map<string, number[]>();
+    if (!cats.error) for (const r of (cats.data ?? []) as { id: string; exercise_categories: number[] }[]) catsById.set(r.id, r.exercise_categories);
     const workouts = await this.sb.from("workouts").select("*").order("created_at", { ascending: true }).limit(2000);
     if (workouts.error && !isMissingSchema(workouts.error)) throw new Error(workouts.error.message);
     this.wodReady = !workouts.error;
@@ -95,7 +99,7 @@ export class SupabaseRepo implements Repo {
       .filter((s): s is StrengthEntry => s.date !== null);
     return {
       profile: must(profile) as Profile | null,
-      activities: must(acts) as Activity[],
+      activities: (must(acts) as Activity[]).map((a) => (catsById.has(a.id) ? { ...a, exercise_categories: catsById.get(a.id) } : a)),
       wellness: must(well) as DataBundle["wellness"],
       measurements: must(meas) as Measurement[],
       checkins: must(chk) as Checkin[],

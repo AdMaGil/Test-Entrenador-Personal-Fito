@@ -248,5 +248,17 @@ class EndToEnd(unittest.TestCase):
             requests.request = orig_req
 
 
+class ExerciseCategoriesTests(unittest.TestCase):
+    def test_aplana_listas_y_descarta_desconocidos(self):
+        self.assertEqual(s.categories_from_set_values([[23, 65534, 7], 28, None, 23]), [7, 23, 28])
+
+    def test_vacio_cuando_no_hay_categorias(self):
+        self.assertEqual(s.categories_from_set_values([]), [])
+        self.assertEqual(s.categories_from_set_values([None, 65534, [65534]]), [])
+
+    def test_ignora_booleanos_y_negativos(self):
+        self.assertEqual(s.categories_from_set_values([True, -1, "x"]), [])
+
+
 if __name__ == "__main__":
     unittest.main()
