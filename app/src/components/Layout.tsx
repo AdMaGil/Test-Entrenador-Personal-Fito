@@ -4,6 +4,7 @@ import { coachAiEnabled } from "../data/supabaseClient";
 import { useApp } from "../data/AppData";
 import { fmtDateTime, relativeFromNow } from "../lib/dates";
 import { Icon, type IconName } from "./icons";
+import { Backdrop } from "./Backdrop";
 import { StatusLine } from "./ui";
 
 // Nombres pensados para no solaparse: "Entrenamiento" (carga, fuerza, sesiones) vs. "Físico" (peso, grasa, fotos).
@@ -53,6 +54,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="shell">
+      <Backdrop />
       <aside className="sidebar" aria-label="Navegación principal">
         <div className="brand">
           <div className="brand-mark"><img src="./icon.svg" alt="" width={22} height={22} /></div>

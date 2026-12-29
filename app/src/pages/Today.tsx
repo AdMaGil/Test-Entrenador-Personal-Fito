@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Icon } from "../components/icons";
-import { PageHead, SyncStatus } from "../components/Layout";
+import { SyncStatus } from "../components/Layout";
 import { ActivityRow, PlannedForm, SessionDetails, StructureBar, intensityLabel, newDraft } from "../components/Sessions";
 import { Card, Empty, Field, Modal, Scale, SportChip, Stat } from "../components/ui";
 import { WodImportModal } from "../components/WodImport";
@@ -11,6 +11,7 @@ import { useApp } from "../data/AppData";
 import { suggestToday, type Suggestion } from "../lib/coach";
 import { addDays, diffDays, dowShort, fmtDay, fmtDayLong, weekDays } from "../lib/dates";
 import { fmtDuration, fmtNum, isNum } from "../lib/format";
+import { sleepAverage } from "../lib/goals";
 import {
   consecutiveHardDays, inRange, personalBaseline, realWeights, summarize, weekSummary,
 } from "../lib/metrics";
@@ -194,6 +195,16 @@ export default function Today() {
   const unlinked = unlinkedWorkouts(data);
   const firstName = p?.display_name?.trim().split(/\s+/)[0];
   const heroTitle = firstName ? `${greeting(tz)}, ${firstName}` : "Hoy";
+  // Datos de la línea de resumen: solo lo que existe, sin rellenar huecos
+  const lastHrvRow = [...data.wellness].filter((w) => w.date <= today && isNum(w.hrv)).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const lastFit = [...data.wellness].filter((w) => w.date <= today && isNum(w.ctl) && isNum(w.atl)).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const lastSleep = sleepAverage(data.wellness, today, 3).last;
+  const tsbNow = lastFit ? (lastFit.ctl as number) - (lastFit.atl as number) : null;
+  const facts: string[] = [];
+  if (lastHrvRow) facts.push(`HRV ${fmtNum(lastHrvRow.hrv)} ms${hrv && isNum(hrv.mean) ? ` frente a ${fmtNum(hrv.mean)} de base` : ""}`);
+  if (lastSleep) facts.push(`Dormiste ${fmtDuration(lastSleep.sleep_secs, { short: true })}`);
+  if (tsbNow !== null) facts.push(`Forma ${tsbNow > 0 ? "+" : ""}${fmtNum(tsbNow)}`);
+  const sessionsLine = week.sessions === 1 ? "1 sesión esta semana." : week.sessions > 1 ? `${week.sessions} sesiones esta semana.` : "Aún sin sesiones esta semana.";
 
   return (
     <>
@@ -218,9 +229,11 @@ export default function Today() {
           <Link className="btn sm" to="/ajustes">Ir a Ajustes</Link>
         </div>
       )}
-      <PageHead title={heroTitle} sub={<span className="row" style={{ gap: 12 }}><span>{fmtDayLong(today)}</span><SyncStatus /></span>}
-        actions={
-          <>
+      <header className="hero-head">
+        <div className="date row" style={{ gap: 12 }}><span>{fmtDayLong(today)}</span><SyncStatus /></div>
+        <h1>{heroTitle}. <em>{sessionsLine}</em></h1>
+        {facts.length > 0 && <div className="facts">{facts.map((f, i) => <span key={f}>{f}{i < facts.length - 1 && <i>/</i>}</span>)}</div>}
+        <div className="tools">
           <button className="btn primary" onClick={() => setPastingWod(true)}><Icon name="plus" />Pegar WOD</button>
           <div className="row" style={{ gap: 6 }} role="group" aria-label="Filtrar por deporte">
             <button className="chip" aria-pressed={filter === "todos"} onClick={() => setFilter("todos")}>Todos</button>
@@ -230,8 +243,8 @@ export default function Today() {
               </button>
             ))}
           </div>
-          </>
-        } />
+        </div>
+      </header>
 
       <div className="split">
         <div className="stack">
