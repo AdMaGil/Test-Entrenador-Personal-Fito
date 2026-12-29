@@ -1,0 +1,25 @@
+name: Inspeccionar FIT de una actividad (solo estructura)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dia:
+        description: "Día de la actividad (AAAA-MM-DD)"
+        required: true
+        default: "2026-12-23"
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r scripts/requirements.txt fitparse==1.2.0
+      - name: Inspeccionar (sin imprimir valores personales)
+        env:
+          INTERVALS_ATHLETE_ID: ${{ secrets.INTERVALS_ATHLETE_ID }}
+          INTERVALS_API_KEY: ${{ secrets.INTERVALS_API_KEY }}
+          DAY: ${{ github.event.inputs.dia }}
+        run: python scripts/inspect_fit.py
