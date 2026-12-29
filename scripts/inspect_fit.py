@@ -19,6 +19,7 @@ ATHLETE = os.environ.get("INTERVALS_ATHLETE_ID") or "0"
 AUTH = ("API_KEY", os.environ["INTERVALS_API_KEY"])
 HEADERS = {"User-Agent": "Mozilla/5.0 (adolfo-training fit inspector)"}
 DAY = os.environ.get("DAY", "2026-12-23")
+FROM = os.environ.get("FROM") or DAY
 
 
 def notice(title, payload):
@@ -39,12 +40,12 @@ def to_fit_bytes(raw):
 
 
 def main():
-    r = get(f"/athlete/{ATHLETE}/activities", oldest=DAY, newest=DAY)
+    r = get(f"/athlete/{ATHLETE}/activities", oldest=FROM, newest=DAY)
     notice("activities_http", {"status": r.status_code})
     acts = r.json() if r.ok else []
     notice("tipos_del_dia", dict(Counter(a.get("type") for a in acts)))
     wanted = [a for a in acts if str(a.get("type")) in ("HIIT", "WeightTraining", "Workout", "Crossfit")] or acts
-    for a in wanted[:2]:
+    for a in wanted[:12]:
         aid = a["id"]
         raw = None
         for path in (f"/activity/{aid}/file", f"/activity/{aid}/fit-file"):
@@ -68,6 +69,7 @@ def main():
             sets = [m for m in fit.get_messages("set")]
             if sets:
                 kinds = Counter(str(m.get_value("set_type")) for m in sets)
+                notice("categorias", dict(Counter(f"{m.get_value('category')}/{m.get_value('category_subtype')}" for m in sets)))
                 notice("sets", {"total": len(sets), "por_tipo": dict(kinds),
                                 "con_category": sum(1 for m in sets if m.get_value("category") is not None),
                                 "con_repeticiones": sum(1 for m in sets if m.get_value("repetitions") is not None)})
