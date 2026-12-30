@@ -15,7 +15,7 @@ import {
 } from "../lib/format";
 import { MuscleMap } from "../components/MuscleMap";
 import { normalizeSetForSave } from "../lib/loads";
-import { musclesFromCategories, musclesFromExerciseNames } from "../lib/muscles";
+import { musclesFromCategories, musclesFromWodItems } from "../lib/muscles";
 import { canonicalName, describeSet, exerciseCatalog, exerciseKey, lastTime } from "../lib/exercises";
 import { durationOf, intensityBucket, similarSessions } from "../lib/metrics";
 import {
@@ -600,13 +600,15 @@ export default function ActivityDetail() {
 }
 
 function WatchData({ wods, a, streams, splits, color, bike, units, tz, mode, garmin, setCategory, onDelete }: {
-  wods: { spec: { bloques: { ejercicios: { nombre: string }[] }[] } }[];
+  wods: { spec: { bloques: { rondas: number | null; ejercicios: { nombre: string; objetivo: { tipo: string | null; valor: number | null } | null }[] }[] } }[];
   a: Activity; streams: Streams | null | undefined; splits: { km: number; secs: number }[]; color: string; bike: boolean;
   units: ReturnType<typeof useApp>["units"]; tz: string; mode: ReturnType<typeof useApp>["mode"]; garmin: boolean;
   setCategory: (c: Sport | null) => void; onDelete: () => void;
 }) {
-  const wodNames = useMemo(() => wods.flatMap((w) => w.spec.bloques.flatMap((b) => b.ejercicios.map((e) => e.nombre))), [wods]);
-  const fromWod = useMemo(() => musclesFromExerciseNames(wodNames), [wodNames]);
+  const wodItems = useMemo(() => wods.flatMap((w) => w.spec.bloques.flatMap((b) => b.ejercicios.map((e) => ({
+    nombre: e.nombre, tipo: e.objetivo?.tipo ?? null, valor: e.objetivo?.valor ?? null, rondas: b.rondas,
+  })))), [wods]);
+  const fromWod = useMemo(() => musclesFromWodItems(wodItems), [wodItems]);
   const muscles = useMemo(() => (fromWod.size > 0 ? fromWod : musclesFromCategories(a.exercise_categories)), [fromWod, a.exercise_categories]);
   return (
     <div className="split">
@@ -661,7 +663,7 @@ function WatchData({ wods, a, streams, splits, color, bike, units, tz, mode, gar
           <Card title="Músculos implicados" icon="dumbbell" tone="warn">
             <MuscleMap muscles={muscles} />
             <p className="small muted" style={{ marginTop: 10 }}>{fromWod.size > 0
-              ? "Estimación a partir de los ejercicios del WOD que has importado: más intenso = más ejercicios lo implican. No mide cuánto trabajó cada músculo."
+              ? "Estimación a partir de los ejercicios del WOD que has importado: se pondera por repeticiones, metros, segundos y rondas, y se omite lo marginal. Es una estimación, no una medida."
               : "Estimación a partir de las categorías de ejercicio que el reloj guarda en el archivo. Garmin Connect usa la lista completa de ejercicios de su servidor, que no viene en el archivo: puede faltar algún músculo. Importa el WOD de la sesión para afinarla."}</p>
           </Card>
         )}

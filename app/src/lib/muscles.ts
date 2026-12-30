@@ -84,7 +84,7 @@ const NAME_RULES: Rule[] = [
   { re: /wall ?ball/, primary: ["cuadriceps", "gluteos", "hombros"], secondary: ["triceps", "abdominales"] },
   { re: /thruster/, primary: ["cuadriceps", "gluteos", "hombros"], secondary: ["triceps", "abdominales"] },
   { re: /lunge|zancada/, primary: ["cuadriceps", "gluteos"], secondary: ["isquios", "gemelos"] },
-  { re: /farmer|carry|acarreo|granjero/, primary: ["antebrazos", "trapecio", "abdominales"], secondary: ["hombros", "gluteos", "oblicuos"] },
+  { re: /farmer|carry|acarreo|granjero/, primary: ["antebrazos", "trapecio"], secondary: ["abdominales", "hombros", "gluteos", "oblicuos"] },
   { re: /deadlift|peso muerto/, primary: ["gluteos", "isquios", "espalda_baja"], secondary: ["trapecio", "antebrazos", "cuadriceps"] },
   { re: /swing/, primary: ["gluteos", "isquios", "espalda_baja"], secondary: ["hombros", "abdominales", "antebrazos"] },
   { re: /snatch|clean|arranque|cargada/, primary: ["cuadriceps", "gluteos", "trapecio", "hombros"], secondary: ["espalda_baja", "isquios", "antebrazos"] },
@@ -110,23 +110,60 @@ function normName(s: string): string {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
+export interface WodMuscleItem {
+  nombre: string;
+  /** Tipo y valor del objetivo por ronda (reps, metros, segundos…), si lo hay. */
+  tipo?: string | null;
+  valor?: number | null;
+  /** Rondas del bloque (1 si no se indican). */
+  rondas?: number | null;
+}
+
+const CARDIO_RE = /\brun\b|running|carrera|correr|trote|sprint|bike|assault|echo|bici|ciclo|double ?under|comba|jump rope|skipping/;
+const LOADED_DISTANCE_RE = /farmer|carry|acarreo|granjero|lunge|zancada|sled|trineo|prowler/;
+
+/** Peso de un ejercicio según su volumen: 0,5 (muy poco) a 3 (mucho) por ronda. */
+function volumeWeight(it: WodMuscleItem, key: string): number {
+  const v = it.valor ?? null;
+  let w = 1;
+  if (v !== null && v > 0) {
+    if (it.tipo === "reps") w = v / 20;
+    else if (it.tipo === "segundos") w = v / 30;
+    else if (it.tipo === "metros") w = LOADED_DISTANCE_RE.test(key) ? v / 25 : v / 200;
+    else if (it.tipo === "calorias") w = v / 15;
+  }
+  w = Math.min(3, Math.max(0.5, w));
+  return w * Math.max(1, it.rondas ?? 1);
+}
+
 /**
- * Músculos a partir de los nombres de ejercicio de un WOD. Cada ejercicio suma 2 a sus músculos principales y 1 a los
- * secundarios; el resultado se reparte en 2 (muy implicado) y 1 (implicado) según el máximo de la sesión.
- * Los nombres sin regla (p. ej. «Machine») no cuentan.
+ * Músculos a partir de los ejercicios de un WOD, ponderados por volumen (repeticiones, metros, segundos y rondas).
+ * Escala ABSOLUTA por músculo (no relativa al más trabajado, para que las piernas no tapen hombros o trapecio):
+ * principales ×2, secundarios ×1; el cardio (carrera, bici, comba) cuenta la mitad porque no es trabajo de fuerza.
+ * 2 = muy implicado (carga principal ≥ 6), 1 = implicado (principal ≥ 2 o secundaria ≥ 6); lo marginal no se muestra.
  */
-export function musclesFromExerciseNames(names: string[]): Map<Muscle, number> {
-  const score = new Map<Muscle, number>();
-  for (const n of names) {
-    const key = normName(n);
+export function musclesFromWodItems(items: WodMuscleItem[]): Map<Muscle, number> {
+  const prim = new Map<Muscle, number>();
+  const sec = new Map<Muscle, number>();
+  for (const it of items) {
+    const key = normName(it.nombre);
     const rule = NAME_RULES.find((r) => r.re.test(key));
     if (!rule) continue;
-    for (const m of rule.primary) score.set(m, (score.get(m) ?? 0) + 2);
-    for (const m of rule.secondary) score.set(m, (score.get(m) ?? 0) + 1);
+    const w = volumeWeight(it, key) * (CARDIO_RE.test(key) ? 0.5 : 1);
+    for (const m of rule.primary) prim.set(m, (prim.get(m) ?? 0) + 2 * w);
+    for (const m of rule.secondary) sec.set(m, (sec.get(m) ?? 0) + w);
   }
-  const max = Math.max(0, ...score.values());
-  const cut = Math.max(2, max * 0.5);
   const out = new Map<Muscle, number>();
-  for (const [m, v] of score) out.set(m, v >= cut ? 2 : 1);
+  for (const m of new Set([...prim.keys(), ...sec.keys()])) {
+    const p = prim.get(m) ?? 0;
+    const q = sec.get(m) ?? 0;
+    if (p >= 6) out.set(m, 2);
+    else if (p >= 2 || q >= 6) out.set(m, 1);
+  }
   return out;
+}
+
+/** Versión simple sin volumen: todos los ejercicios pesan igual. */
+export function musclesFromExerciseNames(names: string[]): Map<Muscle, number> {
+  return musclesFromWodItems(names.map((nombre) => ({ nombre })));
 }
