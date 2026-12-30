@@ -11,7 +11,7 @@ import { PendingFlag, WodEditor, WodView } from "./Wod";
 type LinkKind = "" | "actividad" | "planificada" | "ninguno";
 type Conflict = "" | "anadir" | "sustituir";
 
-const PROMPT_HINT = "Pega el bloque que te devuelve ChatGPT (JSON «adolfo-wod», con o sin ```), o la tabla antigua «Ejercicio | Serie | Reps | Peso(kg)».";
+const PROMPT_HINT = "Pega el texto del WOD tal como sale en la pizarra de la app («3 ROUNDS FOR TIME», «500M RUN»…), el bloque JSON «adolfo-wod» de ChatGPT, o la tabla antigua «Ejercicio | Serie | Reps | Peso(kg)».";
 
 /**
  * Importación de un WOD en una sola operación:

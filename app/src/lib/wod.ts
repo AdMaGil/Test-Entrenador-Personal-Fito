@@ -641,10 +641,83 @@ export function parseWodInput(text: string): WodParseResult {
     if (legacy.unrecognized.length) warnings.push(`${legacy.unrecognized.length} línea(s) no tienen el formato de la tabla: se muestran para revisarlas.`);
     return { kind: "legacy", ...legacy, warnings };
   }
+  const plain = parsePlainWod(text);
+  if (plain) {
+    const v = validateWod(plain);
+    if (v.ok) {
+      return { kind: "wod", wod: v.wod, warnings: ["Texto libre interpretado automáticamente: revisa los bloques, las rondas y los objetivos antes de guardar.", ...v.warnings] };
+    }
+  }
   return { kind: "error", errors: [
-    "No se ha reconocido ni un bloque JSON del WOD ni la tabla «Ejercicio | Serie | Reps | Peso(kg)».",
-    "Comprueba que has copiado el bloque completo que devuelve el prompt (empieza por { y termina por }).",
+    "No se ha reconocido el WOD: ni un bloque JSON, ni la tabla «Ejercicio | Serie | Reps | Peso(kg)», ni un texto de pizarra con ejercicios (por ejemplo «20 REVERSE LUNGE» o «500M RUN»).",
+    "Comprueba que has copiado el texto completo del WOD.",
   ] };
+}
+
+// ---------------------------------------------------------------------
+// Texto libre de pizarra («3 ROUNDS FOR TIME», «500M RUN», «20 LUNGE»…)
+// ---------------------------------------------------------------------
+
+function prettyName(raw: string): string {
+  const s = raw.trim().replace(/\s+/g, " ").toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Convierte el texto de una pizarra en un objeto con forma de «adolfo-wod» (se valida después con validateWod). */
+export function parsePlainWod(text: string): Record<string, unknown> | null {
+  const lines = text.replace(/[’‘´`]/g, "'").replace(/[“”]/g, '"').replace(/''/g, '"').split(/\r?\n/).map((l) => l.trim());
+  type B = { titulo?: string; tipo: WodBlockType; rondas?: number; duracion_s?: number; intervalo_s?: number; ejercicios: Record<string, unknown>[]; notas?: string };
+  const blocks: B[] = [];
+  const unknown: string[] = [];
+  let cur: B | null = null;
+  const addNote = (line: string) => {
+    const target = cur ?? blocks[blocks.length - 1];
+    const t = prettyName(line);
+    if (target) target.notas = target.notas ? `${target.notas} · ${t}` : t;
+    else unknown.push(line);
+  };
+  const open = (tipo: WodBlockType, extra: Partial<B> = {}) => {
+    if (cur && cur.ejercicios.length === 0) { cur.tipo = tipo === "otro" ? cur.tipo : tipo; Object.assign(cur, extra); return; }
+    cur = { tipo, ejercicios: [], ...extra };
+    blocks.push(cur);
+  };
+  const item = (name: string, objetivo: Record<string, unknown> | null) => {
+    if (!cur) { cur = { tipo: "otro", ejercicios: [] }; blocks.push(cur); }
+    const alts = name.includes("/") ? name.split("/").map((p) => prettyName(p)).filter(Boolean) : null;
+    cur.ejercicios.push({ nombre: prettyName(name), ...(objetivo ? { objetivo } : {}), ...(alts && alts.length > 1 ? { alternativas: alts } : {}) });
+  };
+
+  for (const line of lines) {
+    if (!line) continue;
+    const up = line.toLowerCase();
+    let m: RegExpMatchArray | null;
+    if ((m = up.match(/^(\d+)\s*(?:rounds?|rondas?)\b(.*)$/))) {
+      open(/for\s*time/.test(m[2]) ? "for_time" : "rondas", { rondas: Number(m[1]) });
+      continue;
+    }
+    if (/^for\s*time\b/.test(up)) { open("for_time"); continue; }
+    if ((m = up.match(/^amrap\s*(\d+)?/))) { open("amrap", m[1] ? { duracion_s: Number(m[1]) * 60 } : {}); continue; }
+    if ((m = up.match(/^emom\s*(\d+)?/))) { open("emom", { ...(m[1] ? { duracion_s: Number(m[1]) * 60 } : {}), intervalo_s: 60 }); continue; }
+    if (/\b(rest|descanso|entre la ronda|cuando termines)\b/.test(up)) { addNote(line); continue; }
+    if ((m = up.match(/^(\d+(?:[.,]\d+)?)\s*(km|m|mts?|metros?)\b\.?\s*(.+)$/))) {
+      const n = Number(m[1].replace(",", ".")) * (m[2] === "km" ? 1000 : 1);
+      item(m[3], { tipo: "metros", valor: n }); continue;
+    }
+    if ((m = up.match(/^(\d+)\s*cal(?:or[ií]as)?\b\.?\s*(.+)$/))) { item(m[2], { tipo: "calorias", valor: Number(m[1]) }); continue; }
+    if ((m = up.match(/^(\d+)\s*(?:"|seg|sec|s)\s*(.+)$/))) { item(m[2], { tipo: "segundos", valor: Number(m[1]) }); continue; }
+    if ((m = up.match(/^(\d+)\s*(?:'|min)\s*(.+)$/))) { item(m[2], { tipo: "segundos", valor: Number(m[1]) * 60 }); continue; }
+    if ((m = up.match(/^(\d+)\s*x?\s*([a-záéíóúñ].*)$/))) { item(m[2], { tipo: "reps", valor: Number(m[1]) }); continue; }
+    if (/^[a-záéíóúñ][a-záéíóúñ \-/']{2,40}$/.test(up) && !/:$/.test(up)) { item(line, null); continue; }
+    unknown.push(line);
+  }
+  const withItems = blocks.filter((b) => b.ejercicios.length > 0);
+  if (!withItems.length) return null;
+  return {
+    formato: WOD_FORMAT, version: WOD_VERSION,
+    bloques: withItems,
+    transcripcion: text.slice(0, MAX_TRANSCRIPTION),
+    ambiguedades: unknown.map((u) => `Línea sin interpretar: ${u}`),
+  };
 }
 
 // ---------------------------------------------------------------------
