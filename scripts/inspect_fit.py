@@ -66,6 +66,11 @@ def main():
                     fields[m.name] = sorted(f.name for f in m if f.value is not None and not f.name.startswith("unknown"))
             notice("mensajes_fit", dict(msgs.most_common()))
             notice("campos_con_dato", fields)
+            sess = list(fit.get_messages("session"))
+            if sess:
+                notice("session_te", {n: sess[0].get_value(n) for n in
+                                      ("total_training_effect", "total_anaerobic_training_effect") })
+                notice("session_campos_te", sorted(f.name for f in sess[0] if "effect" in f.name or "muscle" in f.name))
             sets = [m for m in fit.get_messages("set")]
             if sets:
                 kinds = Counter(str(m.get_value("set_type")) for m in sets)
