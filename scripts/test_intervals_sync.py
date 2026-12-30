@@ -256,6 +256,12 @@ class ExerciseCategoriesTests(unittest.TestCase):
         self.assertEqual(s.categories_from_set_values([]), [])
         self.assertEqual(s.categories_from_set_values([None, 65534, [65534]]), [])
 
+    def test_training_effect_valido(self):
+        self.assertEqual(s.valid_te(3.14), 3.1)
+        self.assertIsNone(s.valid_te(None))
+        self.assertIsNone(s.valid_te(7))
+        self.assertIsNone(s.valid_te(True))
+
     def test_ignora_booleanos_y_negativos(self):
         self.assertEqual(s.categories_from_set_values([True, -1, "x"]), [])
 

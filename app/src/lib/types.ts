@@ -43,6 +43,8 @@ export interface Activity {
   api_restricted: boolean;
   /** Categorías de ejercicio (FIT) que registró el reloj; null = sin comprobar, [] = sin ejercicios. */
   exercise_categories?: number[] | null;
+  aerobic_te?: number | null;
+  anaerobic_te?: number | null;
   last_synced_at: string | null;
   created_at?: string;
 }

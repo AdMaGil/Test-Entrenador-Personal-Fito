@@ -256,7 +256,7 @@ def http(method: str, url: str, *, retries: int = 4, sleep: Callable[[float], No
     raise last_exc or RuntimeError("Fallo de red sin respuesta")
 
 
-FIT_SOURCE_TYPES = ("HighIntensityIntervalTraining", "WeightTraining", "Workout", "Crossfit")
+FIT_SOURCE_TYPES = ("HighIntensityIntervalTraining", "WeightTraining", "Workout", "Crossfit", "Run", "TrailRun")
 MAX_FIT_PER_RUN = 30
 NO_CATEGORY = 65534  # valor «desconocido» del perfil FIT
 
@@ -272,8 +272,16 @@ def categories_from_set_values(values: list[Any]) -> list[int]:
     return sorted(found)
 
 
-def fit_exercise_categories(raw: bytes) -> list[int]:
-    """Categorías de ejercicio de un archivo FIT (puede venir comprimido). Lanza excepción si no se puede leer."""
+def valid_te(value: Any) -> float | None:
+    """Training Effect válido (0–5) o None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return round(float(value), 1) if 0 <= value <= 5 else None
+
+
+def fit_summary(raw: bytes) -> tuple[list[int], float | None, float | None]:
+    """Categorías de ejercicio y Training Effect (aeróbico, anaeróbico) de un FIT (puede venir comprimido).
+    Lanza excepción si no se puede leer."""
     import gzip
     import io
     import zipfile
@@ -286,7 +294,15 @@ def fit_exercise_categories(raw: bytes) -> list[int]:
         z = zipfile.ZipFile(io.BytesIO(raw))
         raw = z.read(z.namelist()[0])
     fit = FitFile(io.BytesIO(raw))
-    return categories_from_set_values([m.get_value("category") for m in fit.get_messages("set")])
+    cats = categories_from_set_values([m.get_value("category") for m in fit.get_messages("set")])
+    sess = next(iter(fit.get_messages("session")), None)
+    aer = valid_te(sess.get_value("total_training_effect")) if sess else None
+    ana = valid_te(sess.get_value("total_anaerobic_training_effect")) if sess else None
+    return cats, aer, ana
+
+
+def fit_exercise_categories(raw: bytes) -> list[int]:
+    return fit_summary(raw)[0]
 
 
 @dataclass
@@ -414,26 +430,28 @@ def sync_connection(ivl: Intervals, sb: Supabase, conn: dict, forced_days: int |
 
         # --- Categorías de ejercicio (FIT) de sesiones de fuerza/HIIT -----
         try:
-            probe = sb.get("activities", {"select": "id", "limit": "1", "exercise_categories": "is.null"})
+            probe = sb.get("activities", {"select": "id", "limit": "1", "fit_checked_at": "is.null"})
             if probe.status_code == 200:
                 todo = sb.get("activities", {
                     "select": "id,external_id", "user_id": f"eq.{user_id}",
-                    "source_type": f"in.({','.join(FIT_SOURCE_TYPES)})", "exercise_categories": "is.null",
+                    "source_type": f"in.({','.join(FIT_SOURCE_TYPES)})", "fit_checked_at": "is.null",
                     "order": "local_date.desc", "limit": str(MAX_FIT_PER_RUN),
                 })
                 todo.raise_for_status()
                 for row in todo.json():
                     fr = ivl.get(f"/activity/{row['external_id']}/file")
-                    if fr.status_code in (404, 410):
-                        cats: list[int] = []  # sin archivo original: no se reintenta
-                    elif not fr.ok or not fr.content:
-                        continue  # fallo transitorio: se reintenta en la próxima sincronización
-                    else:
+                    cats: list[int] = []  # sin archivo o ilegible: se marca revisado y no se reintenta
+                    aer = ana = None
+                    if fr.status_code not in (404, 410):
+                        if not fr.ok or not fr.content:
+                            continue  # fallo transitorio: se reintenta en la próxima sincronización
                         try:
-                            cats = fit_exercise_categories(fr.content)
+                            cats, aer, ana = fit_summary(fr.content)
                         except Exception:  # noqa: BLE001
-                            cats = []  # archivo ilegible: no se reintenta
-                    sb.patch("activities", {"id": row["id"]}, {"exercise_categories": cats})
+                            pass
+                    sb.patch("activities", {"id": row["id"]}, {
+                        "exercise_categories": cats, "aerobic_te": aer, "anaerobic_te": ana,
+                        "fit_checked_at": datetime.now(timezone.utc).isoformat()})
                     stats.fit_checked += 1
             else:
                 stats.warnings.append("Falta la migración de categorías de ejercicio: se omite el mapa muscular.")
