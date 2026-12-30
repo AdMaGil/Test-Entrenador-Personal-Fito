@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker, useNavigate, useParams } from "react-router-dom";
-import { ElevationChart, HrChart, ZoneBars } from "../components/charts";
+import { ElevationChart, HrChart, TrainingEffectGauge, ZoneBars } from "../components/charts";
 import { Icon } from "../components/icons";
 import { intensityLabel } from "../components/Sessions";
 import { BlockResultForm, ExerciseLog, SaveBar, type LocalSet, type SaveState } from "../components/SessionLog";
@@ -645,10 +645,19 @@ function WatchData({ a, streams, splits, color, bike, units, tz, mode, garmin, s
               : <p className="small muted">Sin serie temporal de frecuencia cardiaca.</p>}
         </Card>
         <Card title="Tiempo en zonas" icon="clock" tone="info"><ZoneBars times={a.hr_zone_times_s} bounds={a.hr_zone_bounds} /></Card>
+        {(isNum(a.aerobic_te) || isNum(a.anaerobic_te)) && (
+          <Card title="Training Effect" icon="target" tone="ok">
+            <div className="stack" style={{ gap: 14 }}>
+              {isNum(a.aerobic_te) && <TrainingEffectGauge label="Aeróbico" value={a.aerobic_te} />}
+              {isNum(a.anaerobic_te) && <TrainingEffectGauge label="Anaeróbico" value={a.anaerobic_te} />}
+            </div>
+            <p className="small muted" style={{ marginTop: 10 }}>Valor que calcula el reloj (0–5) y guarda en el archivo de la sesión.</p>
+          </Card>
+        )}
         {muscles.size > 0 && (
           <Card title="Músculos implicados" icon="dumbbell" tone="warn">
             <MuscleMap muscles={muscles} />
-            <p className="small muted" style={{ marginTop: 10 }}>Estimación a partir de las categorías de ejercicio que registra el reloj. Indica qué músculos entran en juego, no cuánto trabajó cada uno.</p>
+            <p className="small muted" style={{ marginTop: 10 }}>Estimación a partir de las categorías de ejercicio que el reloj guarda en el archivo. Garmin Connect calcula su mapa con la lista completa de ejercicios de su servidor, que no viene en el archivo: puede faltar algún músculo y no distingue primarios de secundarios.</p>
           </Card>
         )}
         {(bike || a.category === "run") && (

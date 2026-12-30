@@ -125,6 +125,36 @@ export function StackedBars<T extends object>({
   );
 }
 
+const ZONE_COLORS = ["#8b95a1", "#4f9cf0", "#5fd08a", "#f5a524", "#ef5350", "#c2185b", "#7b1fa2"];
+
+const TE_STEPS = [
+  { to: 1, label: "Sin efecto", color: "#6b7280" },
+  { to: 2, label: "Efecto menor", color: "#6b7280" },
+  { to: 3, label: "Mantenimiento", color: "#4f9cf0" },
+  { to: 4, label: "Mejora", color: "#5fd08a" },
+  { to: 5, label: "Mejora alta", color: "#f5a524" },
+  { to: 99, label: "Sobrecarga", color: "#ef5350" },
+];
+
+/** Training Effect (0–5) de Garmin: barra de 6 tramos con marcador. */
+export function TrainingEffectGauge({ label, value }: { label: string; value: number }) {
+  const idx = Math.min(TE_STEPS.findIndex((s) => value < s.to || s.to === 99), TE_STEPS.length - 1);
+  const pos = Math.min(value, 5) / 6;
+  const step = value >= 5 ? TE_STEPS[5] : TE_STEPS[Math.max(0, idx)];
+  return (
+    <div className="te">
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+        <span className="small muted">{label}</span>
+        <span><strong style={{ fontSize: 22 }}>{value.toFixed(1)}</strong> <span className="small muted">{step.label}</span></span>
+      </div>
+      <div className="te-bar" role="img" aria-label={`${label}: ${value.toFixed(1)} de 5, ${step.label}`}>
+        {TE_STEPS.map((s, i) => <span key={i} style={{ background: s.color, opacity: s === step ? 1 : 0.45 }} />)}
+        <i style={{ left: `${pos * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
 export function HrChart({ time, hr, bounds, height = 200 }: { time: number[]; hr: number[]; bounds: number[] | null; height?: number }) {
   const t = useChartTheme();
   const data = useMemo(() => time.map((s, i) => ({ t: s, hr: hr[i] ?? null })), [time, hr]);
@@ -136,6 +166,12 @@ export function HrChart({ time, hr, bounds, height = 200 }: { time: number[]; hr
           <XAxis dataKey="t" type="number" domain={["dataMin", "dataMax"]} tick={{ fill: t.axis, fontSize: 11 }} tickLine={false}
             axisLine={{ stroke: t.grid }} tickFormatter={(v: number) => fmtClock(v)} minTickGap={40} />
           <YAxis tick={{ fill: t.axis, fontSize: 11 }} tickLine={false} axisLine={false} width={40} domain={["dataMin - 5", "dataMax + 5"]} />
+          {bounds?.map((b, i) => (
+            <ReferenceArea key={`z${i}`} y1={i === 0 ? 0 : bounds[i - 1]} y2={b} fill={ZONE_COLORS[i] ?? ZONE_COLORS[ZONE_COLORS.length - 1]} fillOpacity={0.1} ifOverflow="hidden" />
+          ))}
+          {bounds && bounds.length > 0 && (
+            <ReferenceArea y1={bounds[bounds.length - 1]} y2={300} fill={ZONE_COLORS[Math.min(bounds.length, ZONE_COLORS.length - 1)]} fillOpacity={0.1} ifOverflow="hidden" />
+          )}
           {bounds?.slice(0, 6).map((b, i) => (
             <ReferenceLine key={b} y={b} stroke={t.grid} strokeDasharray="2 4"
               label={{ value: `Z${i + 2}`, fill: t.axis, fontSize: 10, position: "insideRight" }} />
