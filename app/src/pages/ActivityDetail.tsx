@@ -15,7 +15,7 @@ import {
 } from "../lib/format";
 import { MuscleMap } from "../components/MuscleMap";
 import { normalizeSetForSave } from "../lib/loads";
-import { musclesFromCategories } from "../lib/muscles";
+import { musclesFromCategories, musclesFromExerciseNames } from "../lib/muscles";
 import { canonicalName, describeSet, exerciseCatalog, exerciseKey, lastTime } from "../lib/exercises";
 import { durationOf, intensityBucket, similarSessions } from "../lib/metrics";
 import {
@@ -573,7 +573,7 @@ export default function ActivityDetail() {
           <SaveBar state={saveState} error={saveError} onSave={save} onDiscard={discard} undo={undo} />
         </div>
       ) : (
-        <WatchData a={a} streams={streams} splits={splits} color={color} bike={bike} units={units} tz={tz} mode={mode}
+        <WatchData wods={activeWods} a={a} streams={streams} splits={splits} color={color} bike={bike} units={units} tz={tz} mode={mode}
           garmin={garmin} setCategory={setCategory} onDelete={async () => {
             if (!confirm("¿Eliminar esta actividad importada? Se borrarán también sus series.")) return;
             await run((r) => r.deleteImportedActivity(a.id), "Actividad eliminada");
@@ -599,12 +599,15 @@ export default function ActivityDetail() {
   );
 }
 
-function WatchData({ a, streams, splits, color, bike, units, tz, mode, garmin, setCategory, onDelete }: {
+function WatchData({ wods, a, streams, splits, color, bike, units, tz, mode, garmin, setCategory, onDelete }: {
+  wods: { spec: { bloques: { ejercicios: { nombre: string }[] }[] } }[];
   a: Activity; streams: Streams | null | undefined; splits: { km: number; secs: number }[]; color: string; bike: boolean;
   units: ReturnType<typeof useApp>["units"]; tz: string; mode: ReturnType<typeof useApp>["mode"]; garmin: boolean;
   setCategory: (c: Sport | null) => void; onDelete: () => void;
 }) {
-  const muscles = useMemo(() => musclesFromCategories(a.exercise_categories), [a.exercise_categories]);
+  const wodNames = useMemo(() => wods.flatMap((w) => w.spec.bloques.flatMap((b) => b.ejercicios.map((e) => e.nombre))), [wods]);
+  const fromWod = useMemo(() => musclesFromExerciseNames(wodNames), [wodNames]);
+  const muscles = useMemo(() => (fromWod.size > 0 ? fromWod : musclesFromCategories(a.exercise_categories)), [fromWod, a.exercise_categories]);
   return (
     <div className="split">
       <div className="stack">
@@ -657,7 +660,9 @@ function WatchData({ a, streams, splits, color, bike, units, tz, mode, garmin, s
         {muscles.size > 0 && (
           <Card title="Músculos implicados" icon="dumbbell" tone="warn">
             <MuscleMap muscles={muscles} />
-            <p className="small muted" style={{ marginTop: 10 }}>Estimación a partir de las categorías de ejercicio que el reloj guarda en el archivo. Garmin Connect calcula su mapa con la lista completa de ejercicios de su servidor, que no viene en el archivo: puede faltar algún músculo y no distingue primarios de secundarios.</p>
+            <p className="small muted" style={{ marginTop: 10 }}>{fromWod.size > 0
+              ? "Estimación a partir de los ejercicios del WOD que has importado: más intenso = más ejercicios lo implican. No mide cuánto trabajó cada músculo."
+              : "Estimación a partir de las categorías de ejercicio que el reloj guarda en el archivo. Garmin Connect usa la lista completa de ejercicios de su servidor, que no viene en el archivo: puede faltar algún músculo. Importa el WOD de la sesión para afinarla."}</p>
           </Card>
         )}
         {(bike || a.category === "run") && (

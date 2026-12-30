@@ -20,3 +20,20 @@ describe("musclesFromCategories", () => {
     expect(m.has("dorsales")).toBe(true);
   });
 });
+
+import { musclesFromExerciseNames } from "./muscles";
+
+describe("músculos por nombre de ejercicio", () => {
+  const wod = ["Reverse lunge", "Squat hold", "Run", "Farmer carry", "Sandbag walking lunge", "Row/ski", "Wall ball", "Machine"];
+  it("marca piernas como muy implicadas y espalda/hombros como implicados", () => {
+    const m = musclesFromExerciseNames(wod);
+    expect(m.get("cuadriceps")).toBe(2);
+    expect(m.get("gluteos")).toBe(2);
+    expect(m.get("antebrazos")).toBe(1);
+    expect(m.get("hombros")).toBeGreaterThanOrEqual(1);
+    expect(m.get("pecho")).toBeUndefined();
+  });
+  it("ignora nombres desconocidos", () => {
+    expect(musclesFromExerciseNames(["Machine", "xyz"]).size).toBe(0);
+  });
+});

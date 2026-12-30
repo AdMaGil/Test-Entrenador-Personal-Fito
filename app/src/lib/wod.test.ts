@@ -325,3 +325,57 @@ describe("reglas cerradas del formato", () => {
     expect(v.ok && v.warnings.some((w) => /«\|»/.test(w))).toBe(true);
   });
 });
+
+describe("texto libre de pizarra", () => {
+  const board = `3 ROUNDS
+
+1' MACHINE
+20 REVERSE LUNGE
+30'' SQUAT HOLD
+100M RUN
+
+
+3 ROUNDS FOR TIME
+
+500M RUN
+50M FARMER CARRY
+
+400M RUN
+30M SANDBAG WALKING LUNGE
+
+300M RUN
+300M ROW/SKI
+
+ENTRE LA RONDA 1 Y LA 2 REST 4'
+ENTRE LA RONDA 2 Y 3 REST 3'
+
+CUANDO TERMINES LA RONDA 3 SIN DESCANSO:
+
+FOR TIME
+
+80 WALL BALL`;
+
+  it("interpreta bloques, rondas y objetivos", () => {
+    const r = parseWodInput(board);
+    expect(r.kind).toBe("wod");
+    if (r.kind !== "wod") return;
+    expect(r.wod.bloques.map((b) => b.tipo)).toEqual(["rondas", "for_time", "for_time"]);
+    expect(r.wod.bloques[0].rondas).toBe(3);
+    expect(r.wod.bloques[0].ejercicios.map((e) => e.nombre)).toEqual(["Machine", "Reverse lunge", "Squat hold", "Run"]);
+    expect(r.wod.bloques[0].ejercicios[1].objetivo).toMatchObject({ tipo: "reps", valor: 20 });
+    expect(r.wod.bloques[0].ejercicios[2].objetivo).toMatchObject({ tipo: "segundos", valor: 30 });
+    expect(r.wod.bloques[0].ejercicios[0].objetivo).toMatchObject({ tipo: "segundos", valor: 60 });
+    const b2 = r.wod.bloques[1];
+    expect(b2.rondas).toBe(3);
+    expect(b2.ejercicios).toHaveLength(6);
+    expect(b2.ejercicios[0].objetivo).toMatchObject({ tipo: "metros", valor: 500 });
+    expect(b2.ejercicios[5].alternativas).toEqual(["Row", "Ski"]);
+    expect(b2.notas).toContain("rest");
+    expect(r.wod.bloques[2].ejercicios[0].objetivo).toMatchObject({ tipo: "reps", valor: 80 });
+    expect(r.warnings.join(" ")).toContain("Texto libre");
+  });
+
+  it("sigue dando error con texto sin ejercicios", () => {
+    expect(parseWodInput("hola, ¿qué tal?.. 12").kind).toBe("error");
+  });
+});

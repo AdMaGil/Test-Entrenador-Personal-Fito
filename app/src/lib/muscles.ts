@@ -73,3 +73,60 @@ export function musclesFromCategories(categories: number[] | null | undefined): 
   }
   return out;
 }
+
+// ---------------------------------------------------------------------
+// Músculos a partir del NOMBRE de los ejercicios (texto del WOD)
+// ---------------------------------------------------------------------
+type Rule = { re: RegExp; primary: Muscle[]; secondary: Muscle[] };
+
+/** Orden importante: gana la primera regla que encaja (de lo específico a lo general). */
+const NAME_RULES: Rule[] = [
+  { re: /wall ?ball/, primary: ["cuadriceps", "gluteos", "hombros"], secondary: ["triceps", "abdominales"] },
+  { re: /thruster/, primary: ["cuadriceps", "gluteos", "hombros"], secondary: ["triceps", "abdominales"] },
+  { re: /lunge|zancada/, primary: ["cuadriceps", "gluteos"], secondary: ["isquios", "gemelos"] },
+  { re: /farmer|carry|acarreo|granjero/, primary: ["antebrazos", "trapecio", "abdominales"], secondary: ["hombros", "gluteos", "oblicuos"] },
+  { re: /deadlift|peso muerto/, primary: ["gluteos", "isquios", "espalda_baja"], secondary: ["trapecio", "antebrazos", "cuadriceps"] },
+  { re: /swing/, primary: ["gluteos", "isquios", "espalda_baja"], secondary: ["hombros", "abdominales", "antebrazos"] },
+  { re: /snatch|clean|arranque|cargada/, primary: ["cuadriceps", "gluteos", "trapecio", "hombros"], secondary: ["espalda_baja", "isquios", "antebrazos"] },
+  { re: /squat|sentadilla/, primary: ["cuadriceps", "gluteos"], secondary: ["isquios", "espalda_baja", "abdominales"] },
+  { re: /box jump|salto al caj|jump|salto/, primary: ["cuadriceps", "gluteos", "gemelos"], secondary: ["isquios"] },
+  { re: /double ?under|comba|jump rope|skipping/, primary: ["gemelos"], secondary: ["antebrazos", "hombros"] },
+  { re: /\brun\b|running|carrera|correr|trote|sprint/, primary: ["cuadriceps", "gluteos", "gemelos"], secondary: ["isquios", "abdominales"] },
+  { re: /\brow\b|\bremo\b|\bski\b|skierg|rowing/, primary: ["dorsales", "trapecio"], secondary: ["biceps", "espalda_baja", "cuadriceps", "antebrazos"] },
+  { re: /pull-?up|chin-?up|dominada|muscle-?up|rope climb|trepa/, primary: ["dorsales", "biceps"], secondary: ["trapecio", "antebrazos", "abdominales"] },
+  { re: /toes? to bar|t2b|sit-?up|crunch|abs\b|v-?up|hollow|plank|plancha|abdominal/, primary: ["abdominales"], secondary: ["oblicuos"] },
+  { re: /burpee/, primary: ["pecho", "triceps", "hombros", "cuadriceps"], secondary: ["abdominales", "gluteos"] },
+  { re: /push-?up|flexion|fondo|\bdip\b/, primary: ["pecho", "triceps", "hombros"], secondary: ["abdominales"] },
+  { re: /bench|press de banca/, primary: ["pecho"], secondary: ["triceps", "hombros"] },
+  { re: /handstand|hspu|pino/, primary: ["hombros", "triceps"], secondary: ["trapecio", "abdominales"] },
+  { re: /press|jerk|empuje/, primary: ["hombros", "triceps"], secondary: ["trapecio", "abdominales"] },
+  { re: /curl/, primary: ["biceps"], secondary: ["antebrazos"] },
+  { re: /hip thrust|puente de gl/, primary: ["gluteos"], secondary: ["isquios"] },
+  { re: /sled|trineo|prowler/, primary: ["cuadriceps", "gluteos"], secondary: ["isquios", "gemelos"] },
+  { re: /bike|assault|echo|bici|ciclo/, primary: ["cuadriceps", "gluteos"], secondary: ["gemelos", "isquios"] },
+];
+
+function normName(s: string): string {
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+/**
+ * Músculos a partir de los nombres de ejercicio de un WOD. Cada ejercicio suma 2 a sus músculos principales y 1 a los
+ * secundarios; el resultado se reparte en 2 (muy implicado) y 1 (implicado) según el máximo de la sesión.
+ * Los nombres sin regla (p. ej. «Machine») no cuentan.
+ */
+export function musclesFromExerciseNames(names: string[]): Map<Muscle, number> {
+  const score = new Map<Muscle, number>();
+  for (const n of names) {
+    const key = normName(n);
+    const rule = NAME_RULES.find((r) => r.re.test(key));
+    if (!rule) continue;
+    for (const m of rule.primary) score.set(m, (score.get(m) ?? 0) + 2);
+    for (const m of rule.secondary) score.set(m, (score.get(m) ?? 0) + 1);
+  }
+  const max = Math.max(0, ...score.values());
+  const cut = Math.max(2, max * 0.5);
+  const out = new Map<Muscle, number>();
+  for (const [m, v] of score) out.set(m, v >= cut ? 2 : 1);
+  return out;
+}
